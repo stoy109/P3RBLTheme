@@ -84,7 +84,7 @@ blyrics-swipe-duration-ratio = 1.36;
   --blyrics-lyric-inactive-color: #91bce7;
   --blyrics-translated-active-color: #fff;
   --blyrics-romanized-active-color: #fff;
-  --blyrics-active-text-shadow: .045em .065em 0 #001774;
+  --blyrics-active-text-shadow: none;
   --blyrics-line-active-bg-color: transparent;
   --blyrics-line-active-border-color: transparent;
   --blyrics-line-border-width: 1px;
@@ -770,12 +770,11 @@ ytmusic-search-suggestions-section-renderer,
       color:white;
       clip-path:polygon(1% 0,100% 0,99% 100%,0 100%);
     }
-    /* Paint across the player itself. Both columns stay above this layer. */
+    /* Paint the upper rail over the underwater scene. */
     &[player-fullscreened]::after,
     &:has(#side-panel tp-yt-paper-tab:nth-of-type(2)[aria-selected=true])::after {
       mask-image:none;
-      background:linear-gradient(to bottom,
-        #ff2547 0 1%,white 1% 91%,#040513 91% 95%,white 95% 100%);
+      background:linear-gradient(to bottom,#ff2547 0 1%,transparent 1%);
       inset:32% 0 15%;
       transform:skewY(-7deg);
       transform:skewY(max(-7deg,atan2(-18vh,100vw)));
@@ -810,51 +809,49 @@ ytmusic-search-suggestions-section-renderer,
         min-height:0 !important;
         rotate:max(-7deg,atan2(-18vh,100vw));
         isolation:isolate;
-        /* Keep the two tinted strips fixed to the scrollport. The mask isolates
-           the lyric pixels so the water and clock retain their own colors. */
+        /* Fade the lyric pixels at the scrollport edges. */
         container-type:size;
-        --dh-enter:calc(var(--dh-top-strip,22) * 1%);
         --dh-leave:calc(100% - var(--dh-bottom-strip,22) * 1%);
-        mask-image:linear-gradient(transparent,#0007 10%,
-          var(--dh-near-controls,#0005) calc(var(--dh-enter) - 6%),
-          var(--dh-near-controls,#0005) calc(var(--dh-enter) - 1%),
-          #000 var(--dh-enter) var(--dh-leave),
+        mask-image:linear-gradient(transparent,#000 10% var(--dh-leave),
           var(--dh-below-band,#0006) calc(var(--dh-leave) + 2%),var(--dh-bottom-fade,#0005) 91%,transparent) !important;
-        &::before, &::after {
-          content:"";
-          position:sticky;
-          display:block;
-          flex-shrink:0;
-          z-index:110;
-          pointer-events:none;
-          backdrop-filter:invert(1) hue-rotate(165deg) saturate(4);
-        }
-        &::before {top:0;height:var(--dh-enter);margin-bottom:calc(var(--dh-top-strip,22) * -1cqh)}
-        &::after {bottom:0;height:calc(100% - var(--dh-leave));margin-top:calc(var(--dh-bottom-strip,22) * -1cqh)}
       }
       & .blyrics-container {
         --blyrics-target-scroll-pos-ratio:.40;
         padding-top:31cqh !important;
-        --blyrics-text-color:#061131;
-        --blyrics-line-opacity-before:1 .84 .76 .7;
+        --blyrics-text-color:#e4f6ff;
+        --blyrics-line-opacity-before:1 1 1 1;
         --blyrics-line-opacity-after:1 .94 .85 .8;
       }
       & .blyrics-container > .blyrics--line {
-        --dh-text:#091538;
-        --dh-detail:#173b68;
+        --dh-text:#e4f6ff;
+        --dh-detail:#bdefff;
         --blyrics-line-hover-color:#fff;
         padding-inline: 5% !important;
+        filter:sepia(1) saturate(4) hue-rotate(155deg) opacity(.3) blur(1.5px);
+        scale:1;
+        transform-origin:var(--dh-origin) center;
         text-shadow:none;
-        &:is(.blyrics--active,:has([data-word-state=active]),:focus-visible,:hover) {
-          --dh-text:#aad6ff; --dh-detail:#baf8ff;
-          &::before {
-            content:""; inset:1% 0;
-            clip-path:polygon(1% 6%,100% 0,97% 96%,0 100%);
-            background:linear-gradient(112deg,#02020b 92%,#141e42 92%);
-            border:none;animation:none;
-          }
+        @media (prefers-reduced-motion:no-preference) {
+          transition:filter .36s ease-in-out,scale .36s ease-in-out;
         }
-        &:is(:hover,:focus-visible)::before {background:#073cd1}
+        & .blyrics-word-highlight {text-shadow:none}
+        &:is(.blyrics--active,:has([data-word-state=active]),:has(~ .blyrics--line.blyrics--active),:focus-visible,:hover) {
+          --dh-text:#d3d5da; --dh-detail:#e1e2e5;
+          filter:sepia(0) saturate(1) hue-rotate(0deg) opacity(1) blur(0px);
+        }
+        &:has(~ .blyrics--line.blyrics--active):not(.blyrics--active,:has([data-word-state=active])),
+        &.blyrics--active:has([data-word-state=past]):not(:has([data-word-state=active],[data-word-state=upcoming])) {
+          --dh-text:white;
+        }
+        &:is(.blyrics--active,:has([data-word-state=active])) {scale:1.07}
+        /* A hover highlight starts blue without interpolating through the inactive tint. */
+        &:is(:hover,:focus-visible) {transition-property:scale}
+        &:is(:hover,:focus-visible)::before {
+          content:""; inset:1% 0;
+          clip-path:polygon(1% 6%,100% 0,97% 96%,0 100%);
+          background:#073cd1;
+          border:none;animation:none;
+        }
         &, & .blyrics--word { --blyrics-lyric-inactive-color:var(--dh-text) !important; --blyrics-lyric-active-color:white !important; }
         & :is(.blyrics--translated,.blyrics--romanized) {color:var(--dh-detail) !important}
       }
@@ -863,9 +860,7 @@ ytmusic-search-suggestions-section-renderer,
       & #side-panel {max-width:none !important; height:100vh !important}
       &::before {top:calc(-1 * var(--ytmusic-nav-bar-height,64px))}
       &::after {translate:0 calc(-1 * var(--ytmusic-nav-bar-height,64px))}
-      --dh-top-strip:27;
       --dh-bottom-strip:20;
-      --dh-near-controls:#0001;
       --dh-below-band:#0002;
       --dh-bottom-fade:#0001;
       /* Use the same slope as the band and the seek rail. Only the info row
@@ -959,12 +954,13 @@ ytmusic-search-suggestions-section-renderer,
           top:calc(56vh - 5vw * tan(var(--dh-angle)) - var(--dh-nav-height));
           transform:translateY(-50%) skewY(calc(-1 * var(--dh-angle)));
           mix-blend-mode:normal;
-          color:#07153e;
+          color:#e4f6ff;
+          text-shadow:0 2px 4px #031449,0 0 8px #031449;
           align-items:flex-end;
         }
         & #blyrics-fs-column #blyrics-song-info {text-align:left}
         & #blyrics-song-info > #blyrics-title {
-          color:#07153e;
+          color:#e4f6ff;
           font-size:min(4.4vw,7vh);
           line-height:1.18;
           white-space:normal;

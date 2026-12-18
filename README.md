@@ -1,6 +1,6 @@
 # P3R BL Theme
 
-A Persona 3 Reload–inspired theme for [Better Lyrics](https://betterlyrics.org) on [YouTube Music](https://music.youtube.com/). Synced lyrics move through a diagonal white band over an animated underwater clock.
+A Persona 3 Reload–inspired theme for [Better Lyrics](https://betterlyrics.org) on [YouTube Music](https://music.youtube.com/). Synced lyrics move diagonally over an animated underwater clock.
 
 ![P3R BL Theme in fullscreen with cyan album artwork, synced lyrics and a red seek bar](screenshots/fullscreen.png)
 
@@ -23,7 +23,7 @@ In [fullscreen](images/1.png), click the cover to play or pause, use the arrows 
 
 ### Instrumental fullscreen
 
-When Better Lyrics has no lyric lines, the track title and artist take their place. The same controls stay above the white band. The lyric view returns automatically when lines are available.
+When Better Lyrics has no lyric lines, the track title and artist take their place. The same controls stay above the lyrics area. The lyric view returns automatically when lines are available.
 
 [![Instrumental fullscreen on YouTube Music](screenshots/instrumental.png)](screenshots/instrumental.png)
 
