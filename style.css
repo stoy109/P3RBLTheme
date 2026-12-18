@@ -828,11 +828,9 @@ ytmusic-search-suggestions-section-renderer,
         --blyrics-line-hover-color:#fff;
         padding-inline: 5% !important;
         filter:sepia(1) saturate(4) hue-rotate(155deg) opacity(.3) blur(1.5px);
-        scale:1;
-        transform-origin:var(--dh-origin) center;
         text-shadow:none;
         @media (prefers-reduced-motion:no-preference) {
-          transition:filter .36s ease-in-out,scale .36s ease-in-out;
+          transition:filter .36s ease-in-out;
         }
         & .blyrics-word-highlight {text-shadow:none}
         &:is(.blyrics--active,:has([data-word-state=active]),:has(~ .blyrics--line.blyrics--active),:focus-visible,:hover) {
@@ -843,9 +841,8 @@ ytmusic-search-suggestions-section-renderer,
         &.blyrics--active:has([data-word-state=past]):not(:has([data-word-state=active],[data-word-state=upcoming])) {
           --dh-text:white;
         }
-        &:is(.blyrics--active,:has([data-word-state=active])) {scale:1.07}
         /* A hover highlight starts blue without interpolating through the inactive tint. */
-        &:is(:hover,:focus-visible) {transition-property:scale}
+        &:is(:hover,:focus-visible) {transition-property:none}
         &:is(:hover,:focus-visible)::before {
           content:""; inset:1% 0;
           clip-path:polygon(1% 6%,100% 0,97% 96%,0 100%);
@@ -993,7 +990,6 @@ ytmusic-search-suggestions-section-renderer,
         --dh-track:clamp(5px,.55vh,9px);
         --dh-nav:clamp(360px,35vw,640px);
         --dh-button:clamp(44px,4vw,72px);
-        --dh-start:5vw;
         & .blyrics-progress__bar {
           background:#ffc1cf;
           height:var(--dh-track);
@@ -1008,7 +1004,8 @@ ytmusic-search-suggestions-section-renderer,
         & :is(.blyrics-fs-play,.blyrics-fs-like,.blyrics-fs-dislike) {display:none}
         & .blyrics-fs-transport-slot, & .blyrics-progress__times {
           position:absolute;
-          left:var(--dh-start);
+          left:auto;
+          right:5vw;
           bottom:calc(100% + 10px);
           height:var(--dh-button);
           width:var(--dh-nav);

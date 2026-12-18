@@ -19,7 +19,7 @@ To switch back, import your backup. The two-column layout starts at 1050 × 580 
 | --- | --- |
 | [![Synced lyrics and tilted cover](images/2.png)](images/2.png) | [![Queue with track lengths and the current song highlighted](images/3.png)](images/3.png) |
 
-In [fullscreen](images/1.png), click the cover to play or pause, use the arrows to change tracks, and drag the red edge to seek. If the timeline is missing, enable fullscreen controls in Better Lyrics.
+In [fullscreen](screenshots/fullscreen.png), click the cover to play or pause, use the arrows to change tracks, and drag the red edge to seek. If the timeline is missing, enable fullscreen controls in Better Lyrics.
 
 ### Instrumental fullscreen
 
