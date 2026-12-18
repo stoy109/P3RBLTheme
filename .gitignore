@@ -1,0 +1,15 @@
+# Generated packages, offline previews and working files
+/dist/
+/local/
+*.zip
+
+# Local tools
+/.agents/
+/.codex/
+/.aws/
+.env
+.env.*
+node_modules/
+.DS_Store
+Thumbs.db
+*.swp
