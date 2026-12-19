@@ -2,9 +2,13 @@
 
 A Persona 3 Reload–inspired theme for [Better Lyrics](https://betterlyrics.org) on [YouTube Music](https://music.youtube.com/). Synced lyrics move diagonally over an animated underwater clock.
 
-![P3R BL Theme in fullscreen with cyan album artwork, synced lyrics and a red seek bar](screenshots/fullscreen.png)
+![Full Moon Full Life in fullscreen with synced lyrics and album art in a glass shard](screenshots/fullscreen.png)
 
 ## Install
+
+Search for **P3R BL Theme** in the **Better Lyrics Theme Marketplace** to download the theme.
+
+### Manual installation
 
 1. Download [style.css](style.css) using **Download raw file**, or extract the repository ZIP.
 2. Open **Edit CSS** in Better Lyrics and choose **Export to file** to back up your current theme.
@@ -17,7 +21,7 @@ To switch back, import your backup. The two-column layout starts at 1050 × 580 
 
 | Lyrics | Up next |
 | --- | --- |
-| [![Synced lyrics and tilted cover](images/2.png)](images/2.png) | [![Queue with track lengths and the current song highlighted](images/3.png)](images/3.png) |
+| [![It’s Going Down Now with synced lyrics and a tilted album cover](images/2.png)](images/2.png) | [![Queue with track lengths and the current song highlighted](images/3.png)](images/3.png) |
 
 In [fullscreen](screenshots/fullscreen.png), click the cover to play or pause, use the arrows to change tracks, and drag the red edge to seek. If the timeline is missing, enable fullscreen controls in Better Lyrics.
 
@@ -25,7 +29,7 @@ In [fullscreen](screenshots/fullscreen.png), click the cover to play or pause, u
 
 When Better Lyrics has no lyric lines, the track title and artist take their place. The same controls stay above the lyrics area. The lyric view returns automatically when lines are available.
 
-[![Instrumental fullscreen on YouTube Music](screenshots/instrumental.png)](screenshots/instrumental.png)
+[![Aria of the Soul in instrumental fullscreen with a triangular artist banner](screenshots/instrumental.png)](screenshots/instrumental.png)
 
 ## Optional extras
 
