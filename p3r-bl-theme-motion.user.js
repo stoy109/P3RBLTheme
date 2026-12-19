@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         P3R BL Theme • Player transitions
 // @namespace    dark-hour-local
-// @version      1.2.0
-// @description  Optional outgoing queue, navigation and cover effects for P3R BL Theme.
+// @version      1.3.0
+// @description  Fullscreen progress isolation and queue, navigation and cover effects for P3R BL Theme.
 // @match        https://music.youtube.com/*
 // @run-at       document-idle
 // @grant        none
@@ -37,16 +37,20 @@
     if (!tab || tab.matches('[aria-selected=true],[aria-disabled=true]') || !open()) return;
     const panel = tab.closest('#side-panel');
     const bounds = panel.getBoundingClientRect();
-    let index = 0;
+    // Measure every visible row before inserting overlays to avoid forced layouts.
+    const visible = [];
     for (const row of panel.querySelectorAll('ytmusic-player-queue-item')) {
       const r = row.getBoundingClientRect();
       if (!r.width || r.top < bounds.top || r.bottom > bounds.bottom) continue;
+      visible.push({r, title: row.querySelector('.song-title')?.textContent || ''});
+      if (visible.length === 10) break;
+    }
+    visible.forEach(({r, title}, index) => {
       const layer = effect(panel,
         'inset:auto;top:'+(r.top-bounds.top)+'px;left:'+(r.left-bounds.left)+'px;width:'+r.width+'px;height:'+r.height+'px;box-sizing:border-box;background:#040513;color:white;border-left:6px solid #51faff;clip-path:polygon(0 0,100% 0,98% 100%,0 100%);font:700 16px Arial;padding:0 10%;white-space:nowrap;overflow:hidden;line-height:'+r.height+'px',
         [{translate:'0 0'},{translate:'-48% 0',opacity:0}],135,index*10);
-      layer.textContent = row.querySelector('.song-title')?.textContent || '';
-      if (++index === 10) break;
-    }
+      layer.textContent = title;
+    });
   },true);
 
   // Track changes and image loads can arrive in either order. Songs on the
@@ -79,6 +83,45 @@
     if(e.target.matches?.('ytmusic-player video')) artwork(q(native), true);
   }, true);
   artwork(q(native));
+
+  // Better Lyrics updates the fill, knob and clocks every frame. Keep those
+  // writes inside shadow roots so :has() doesn't invalidate the entire player.
+  // The original seek bar stays in place, including its pointer capture.
+  const scopes = new WeakMap();
+  function isolateProgress(progress) {
+    if (scopes.has(progress) || !progress.matches('#blyrics-fs-controls .blyrics-progress')) return;
+    const bar = progress.querySelector('.blyrics-progress__bar');
+    const times = progress.querySelector('.blyrics-progress__times');
+    const parts = ['fill-clip', 'fill', 'knob', 'knob-dot', 'end'];
+    const nodes = parts.map(name => progress.querySelector('.blyrics-progress__' + name));
+    if (!bar || !times || nodes.some(node => !node) ||
+        !times.querySelector('.blyrics-progress__elapsed')) return;
+
+    const hosts = [bar, times].map(parent => {
+      const host = document.createElement('span');
+      host.className = 'dh-progress';
+      host.style.display = 'contents';
+      host.attachShadow({mode:'open'}).append(...parent.childNodes);
+      parent.append(host);
+      return host;
+    });
+    nodes.forEach((node, i) => node.part.add(parts[i]));
+    scopes.set(progress, () => {
+      for (const host of hosts) host.replaceWith(...host.shadowRoot.childNodes);
+      nodes.forEach((node, i) => node.part.remove(parts[i]));
+      scopes.delete(progress);
+    });
+  }
+  document.addEventListener('animationstart', event => {
+    if (event.animationName === 'dh-progress-scope') isolateProgress(event.target);
+  }, true);
+  document.addEventListener('animationcancel', event => {
+    if (event.animationName === 'dh-progress-scope') scopes.get(event.target)?.();
+  }, true);
+  // A userscript can load after fullscreen is already active.
+  for (const progress of document.querySelectorAll('#blyrics-fs-controls .blyrics-progress')) {
+    if (getComputedStyle(progress).animationName === 'dh-progress-scope') isolateProgress(progress);
+  }
 
   let last;
   function watch() {
