@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         P3R BL Theme • Player transitions
 // @namespace    dark-hour-local
-// @version      1.3.0
+// @version      1.4.0
 // @description  Fullscreen progress isolation and queue, navigation and cover effects for P3R BL Theme.
 // @match        https://music.youtube.com/*
 // @run-at       document-idle
@@ -123,12 +123,190 @@
     if (getComputedStyle(progress).animationName === 'dh-progress-scope') isolateProgress(progress);
   }
 
+  // Keep the same SVG displacement field fixed while the three glint masks
+  // move underneath it. Only the upper 150 units of the 900 × 270 SVG move.
+  async function createWater() {
+    const surface = getComputedStyle(document.documentElement).getPropertyValue('--dh-surface');
+    const svg = decodeURIComponent(surface);
+    const groups = ['swell', 'eddy', 'glint'].map(name =>
+      svg.split("<g class='" + name + "'>")[1]?.split('</g>')[0]);
+    if (groups.some(g => !g)) throw Error('Missing water layers');
+
+    const noise = new Image();
+    noise.src = 'data:image/svg+xml,' + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="2700" height="450" viewBox="0 0 900 150">
+        <filter id="n" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="0" y="0" width="900" height="150">
+          <feTurbulence type="fractalNoise" baseFrequency=".012 .061" numOctaves="2" seed="7"/>
+          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1"/>
+        </filter>
+        <rect width="900" height="150" filter="url(#n)"/>
+      </svg>`);
+    await noise.decode();
+
+    const layer = document.createElement('div');
+    layer.hidden = true;
+    layer.className = 'dh-water';
+    layer.setAttribute('aria-hidden', 'true');
+    const canvas = document.createElement('canvas');
+    layer.append(canvas);
+    const gl = canvas.getContext('webgl2', {antialias:false, depth:false, failIfMajorPerformanceCaveat:true});
+    if (!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE) < 3000) throw Error('WebGL unavailable');
+    const program = gl.createProgram();
+    function shader(type, source) {
+      const part = gl.createShader(type);
+      gl.shaderSource(part, source);
+      gl.compileShader(part);
+      gl.attachShader(program, part);
+      gl.deleteShader(part);
+    }
+    shader(gl.VERTEX_SHADER, `#version 300 es
+      out vec2 uv;
+      void main() {
+        vec2 p = vec2(gl_VertexID == 1 ? 2. : 0., gl_VertexID == 2 ? 2. : 0.);
+        uv = vec2(p.x, 1. - p.y);
+        gl_Position = vec4(p * 2. - 1., 0., 1.);
+      }`);
+    shader(gl.FRAGMENT_SHADER, `#version 300 es
+      precision highp float;
+      in vec2 uv;
+      uniform sampler2D noiseMap, masks;
+      uniform vec3 tide[3];
+      out vec4 color;
+      void main() {
+        vec2 p = uv * vec2(900.,150.) + 46. * (texture(noiseMap, uv).rg - .5);
+        float a = 0.;
+        for (int i = 0; i < 3; ++i) {
+          vec2 pos = p - tide[i].xy + vec2(50., 30. + 210. * float(i));
+          float alpha = texture(masks, pos / vec2(1000.,630.)).a * tide[i].z;
+          a += alpha * (1. - a);
+        }
+        color = vec4(vec3(150./255.,1.,1.) * a, a);
+      }`);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    function texture(unit, name, image) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.uniform1i(gl.getUniformLocation(program, name), unit);
+    }
+    texture(0, 'noiseMap', noise);
+
+    // Rasterize the original ellipses once, with room for displacement at
+    // the edges. Read numeric attributes only, never insert SVG markup.
+    const atlas = document.createElement('canvas');
+    atlas.width = 3000;
+    atlas.height = 1890;
+    const ctx = atlas.getContext('2d');
+    ctx.scale(3,3);
+    groups.forEach((group, i) => {
+      const ellipses = group.matchAll(/<ellipse cx='([\d.]+)' cy='([\d.]+)' rx='([\d.]+)' ry='([\d.]+)' opacity='([\d.]+)'/g);
+      let count = 0;
+      for (const [,x,y,rx,ry,a] of ellipses) {
+        ctx.globalAlpha = Number(a);
+        ctx.beginPath();
+        ctx.ellipse(50 + Number(x), 30 + 210*i + Number(y), Number(rx), Number(ry), 0, 0, 2*Math.PI);
+        ctx.fill();
+        count++;
+      }
+      if (!count) throw Error('Empty water mask');
+    });
+    texture(1, 'masks', atlas);
+    if (gl.getError() !== gl.NO_ERROR) throw Error('Water texture upload failed');
+
+    const location = gl.getUniformLocation(program, 'tide[0]');
+    const values = new Float32Array(9);
+    const poses = [[-14,0,.92],[0,-2,.74],[14,0,1],[0,2,.8]];
+    function tide(i, phase) {
+      const step = Math.floor(phase);
+      const p = phase - step;
+      // Invert the x component of CSS ease-in-out (.42,0,.58,1).
+      let t = p;
+      for (let j=0; j<4; j++) {
+        t -= (t*(1.26 + t*(-.78 + .52*t)) - p) / (1.26 + t*(-1.56 + 1.56*t));
+      }
+      const weight = t*t*(3-2*t);
+      const a = poses[step & 3], b = poses[(step+1) & 3];
+      for (let j=0; j<3; j++) values[3*i+j] = a[j] + (b[j]-a[j])*weight;
+    }
+    let frame = 0, active = true, lost = false;
+    function draw(ms) {
+      if (!active || lost) { frame = 0; return; }
+      tide(0, ms/3000);
+      tide(1, -(ms+6000)/4000);
+      tide(2, (ms+2000)/2000);
+      gl.uniform3fv(location, values);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      frame = requestAnimationFrame(draw);
+    }
+    const resize = new ResizeObserver(([entry]) => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      const {width,height} = entry.contentRect;
+      if (!active || lost || !width || !height) return;
+      canvas.width = Math.round(width*devicePixelRatio);
+      canvas.height = Math.round(height*devicePixelRatio);
+      gl.viewport(0,0,canvas.width,canvas.height);
+      draw(performance.now());
+      layer.dataset.ready = '';
+    });
+    resize.observe(canvas);
+    canvas.addEventListener('webglcontextlost', () => {
+      lost = true;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      resize.disconnect();
+      layer.remove();
+    });
+    return {
+      layer,
+      mount(host) {
+        if (lost) return;
+        active = true;
+        if (host && layer.parentElement !== host) host.append(layer);
+        if (!frame && layer.getClientRects().length && canvas.width && canvas.height) draw(performance.now());
+      },
+      unmount() {
+        active = false;
+        cancelAnimationFrame(frame);
+        frame = 0;
+        layer.remove();
+      }
+    };
+  }
+
+  let water;
+  async function placeWater(layout) {
+    const active = motion.matches && getComputedStyle(document.documentElement).getPropertyValue('--dh-water-renderer').trim();
+    if (!active) {
+      if (water) (await water)?.unmount();
+      return;
+    }
+    water ??= createWater().catch(() => null);
+    const renderer = await water;
+    if (!renderer) return;
+    if (!motion.matches || !getComputedStyle(document.documentElement).getPropertyValue('--dh-water-renderer').trim()) {
+      renderer.unmount();
+      return;
+    }
+    const state = layout.getAttribute('player-ui-state');
+    const host = layout.querySelector(state === 'PLAYER_PAGE_OPEN' || state === 'FULLSCREEN'
+      ? 'ytmusic-player-page' : ':scope > #content[slot=content]');
+    if (host) renderer.mount(host);
+  }
+
   let last;
   function watch() {
     const layout = q('#layout');
     if (!layout) return;
     const update = () => {
       const state = layout.getAttribute('player-ui-state');
+      placeWater(layout);
       const before = last;
       last = state;
       if (!before || state === before || !enabled() ||
@@ -139,6 +317,7 @@
       effect(layout,'position:fixed;inset:var(--ytmusic-nav-bar-height,64px) 0 var(--ytmusic-player-bar-height,72px);background:linear-gradient(115deg,#0046ed,#00edff 50%,white 50% 60%,#1138fc)',
         state === 'PLAYER_PAGE_OPEN' ? frames : frames.reverse(),440);
     };
+    motion.addEventListener("change", update);
     update();
     new MutationObserver(update).observe(layout,{attributes:true,attributeFilter:['player-ui-state']});
   }
